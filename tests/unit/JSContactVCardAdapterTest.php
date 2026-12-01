@@ -434,7 +434,7 @@ final class JSContactVCardAdapterTest extends TestCase
     {
         $card = new ContactCard();
         $card->setUid('c1');
-        $card->setAddressBookIds(['i-am-jmap-specific']);
+        $card->setAddressBookIds(['i-am-jmap-specific' => true]);
 
         $vCardData = $this->mapper->mapFromJmap(
             array("c1" => $card),

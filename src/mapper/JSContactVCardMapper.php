@@ -84,7 +84,7 @@ class JSContactVCardMapper extends AbstractMapper
 
                 // Add addressBookId to oxpProperties
                 if (is_array($addressBookIds) && !empty($addressBookIds)) {
-                    $result["oxpProperties"]["addressBookId"] = $addressBookIds[0];
+                    $result["oxpProperties"]["addressBookId"] = array_key_first($addressBookIds);
                 }
 
                 array_push($map, array($creationId => $result));
