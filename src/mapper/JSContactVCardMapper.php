@@ -50,6 +50,7 @@ class JSContactVCardMapper extends AbstractMapper
                 $adapter->setKind($jsContactCard);
                 $adapter->setFn($jsContactCard);
                 $adapter->setName($jsContactCard);
+                $adapter->setPhoneticNames($jsContactCard);
                 $adapter->setNickname($jsContactCard);
                 $adapter->setMedia($jsContactCard);
                 $adapter->setAnniversaries($jsContactCard);
@@ -155,6 +156,7 @@ class JSContactVCardMapper extends AbstractMapper
                 $adapter->getUid($jsContactCard);
                 $adapter->getKind($jsContactCard);
                 $adapter->getName($jsContactCard);
+                $adapter->getPhoneticNames($jsContactCard);
                 $adapter->getNickname($jsContactCard);
                 $adapter->getMedia($jsContactCard);
                 $adapter->getAnniversaries($jsContactCard);

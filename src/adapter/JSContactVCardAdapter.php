@@ -840,6 +840,75 @@ class JSContactVCardAdapter extends AbstractAdapter
     }
 
     /**
+     * Writes the phonetic given and surname as X-PHONETIC-FIRST-NAME and X-PHONETIC-LAST-NAME,
+     * matching how Nextcloud's own Contacts app stores "Phonetic first/last name".
+     *
+     * @param ContactCard $card
+     */
+    public function setPhoneticNames(ContactCard $card)
+    {
+        $name = $card->getName();
+        if (!($name instanceof Name)) {
+            return;
+        }
+
+        $components = $name->getComponents();
+        if (!is_array($components)) {
+            return;
+        }
+
+        foreach ($components as $component) {
+            $phonetic = $component->getPhonetic();
+            if ($phonetic === null || $phonetic === '') {
+                continue;
+            }
+
+            if ($component->getKind() === 'given') {
+                $this->vCard->add('X-PHONETIC-FIRST-NAME', $phonetic);
+            } elseif ($component->getKind() === 'surname') {
+                $this->vCard->add('X-PHONETIC-LAST-NAME', $phonetic);
+            }
+        }
+    }
+
+    /**
+     * Reads X-PHONETIC-FIRST-NAME and X-PHONETIC-LAST-NAME and stores them on the matching
+     * given/surname NameComponent already set on the ContactCard by getName().
+     *
+     * @param ContactCard $card
+     */
+    public function getPhoneticNames(ContactCard $card)
+    {
+        $phoneticFirst = $this->vCard->__get('X-PHONETIC-FIRST-NAME');
+        $phoneticLast = $this->vCard->__get('X-PHONETIC-LAST-NAME');
+
+        if (!AdapterUtil::isSetAndNotNull($phoneticFirst) && !AdapterUtil::isSetAndNotNull($phoneticLast)) {
+            return;
+        }
+
+        $name = $card->getName();
+        if (!($name instanceof Name)) {
+            return;
+        }
+
+        $components = $name->getComponents();
+        if (!is_array($components)) {
+            return;
+        }
+
+        foreach ($components as $component) {
+            if (AdapterUtil::isSetAndNotNull($phoneticFirst) && $component->getKind() === 'given') {
+                $component->setPhonetic((string) $phoneticFirst);
+            } elseif (AdapterUtil::isSetAndNotNull($phoneticLast) && $component->getKind() === 'surname') {
+                $component->setPhonetic((string) $phoneticLast);
+            }
+        }
+
+        $name->setComponents($components);
+        $card->setName($name);
+    }
+
+    /**
      * Writes the vCard FN from name.full on the ContactCard.
      * Falls back to joining given, middle, and surname if name.full is empty.
      *
