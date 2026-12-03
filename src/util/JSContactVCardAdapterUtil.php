@@ -30,6 +30,8 @@ class JSContactVCardAdapterUtil
                         $contexts['private'] = true;
                     } elseif ($t === 'work') {
                         $contexts['work'] = true;
+                    } elseif ($t === 'other') {
+                        $contexts['other'] = true;
                     }
                 }
             }
@@ -72,6 +74,9 @@ class JSContactVCardAdapterUtil
                 }
                 if (!empty($ctx['work'])) {
                     $types[] = 'work';
+                }
+                if (!empty($ctx['other'])) {
+                    $types[] = 'other';
                 }
             }
         }
