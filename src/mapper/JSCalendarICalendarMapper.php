@@ -138,7 +138,11 @@ class JSCalendarICalendarMapper extends AbstractMapper
             $jsEvent->getShowWithoutTime()
         );
 
-        $adapter->setCategories($jsEvent->getKeywords());
+        // iCal has only one CATEGORIES property, so merge keywords and categories into it.
+        $adapter->setCategories(array_merge(
+            (array) $jsEvent->getKeywords(),
+            (array) $jsEvent->getCategories()
+        ));
         $adapter->setLocation($jsEvent->getLocations());
 
         $adapter->setFreeBusy($jsEvent->getFreeBusyStatus());
@@ -367,7 +371,9 @@ class JSCalendarICalendarMapper extends AbstractMapper
         $jmapEvent->setTimeZone($adapter->getTimeZone());
         $jmapEvent->setShowWithoutTime($adapter->getShowWithoutTime());
 
+        // iCal has only one CATEGORIES property, so set it on both JMAP keywords and categories.
         $jmapEvent->setKeywords($adapter->getCategories());
+        $jmapEvent->setCategories($adapter->getCategories());
         $jmapEvent->setLocations($adapter->getLocation());
         $jmapEvent->setVLocations($adapter->getVLocations());
         $jmapEvent->setCoordinates($adapter->getGeo());
