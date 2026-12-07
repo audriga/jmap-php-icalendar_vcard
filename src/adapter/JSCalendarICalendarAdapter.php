@@ -361,6 +361,11 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
 
         $this->iCalEvent->VEVENT->add('DTSTART', $iCalStartDateTime);
 
+        // Sabre defaults to UTC for a floating value, so mark it floating explicitly here.
+        if (is_null($timeZone)) {
+            $this->iCalEvent->VEVENT->DTSTART->setDateTime($iCalStartDateTime, true);
+        }
+
         // If the underlying JSCalendar event is a full day event, it contains the "showWithoutTime" property,
         // which can either be null, false, or true. The iCalendar counterpart for this is an event for which the
         // DTSTART and DTEND properties are DATE values instead of DATETIME values. An example of this would be
@@ -439,7 +444,7 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
         $this->iCalEvent->VEVENT->{'SHOW-WITHOUT-TIME'}['VALUE'] = 'BOOLEAN';
     }
 
-    public function setDTEnd($start, $duration, $timeZone, $showWithoutTime = null)
+    public function setDTEnd($start, $duration, $timeZone, $showWithoutTime = null, $endTimeZone = null)
     {
         if (
             !AdapterUtil::isSetNotNullAndNotEmpty($start)
@@ -460,11 +465,22 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
 
         $iCalDateTimeEnd = $iCalDateTimeStart->add($interval);
 
-        if (!is_null($timeZone)) {
-            $iCalDateTimeEnd->setTimezone(new \DateTimeZone($timeZone));
+        // If the JSCalendar event has an explicit 'endTimeZone', DTEND uses that zone instead
+        // of the start's zone. Otherwise DTEND stays in the same zone as DTSTART.
+        $effectiveEndZone = is_null($endTimeZone) ? $timeZone : $endTimeZone;
+
+        if (!is_null($effectiveEndZone)) {
+            // DateTimeImmutable::setTimezone() returns a new instance rather than mutating
+            // in place, so the return value must be captured.
+            $iCalDateTimeEnd = $iCalDateTimeEnd->setTimezone(new \DateTimeZone($effectiveEndZone));
         }
 
         $this->iCalEvent->VEVENT->add('DTEND', $iCalDateTimeEnd);
+
+        // See setDTStart's floating-timezone handling for an explanation.
+        if (is_null($effectiveEndZone)) {
+            $this->iCalEvent->VEVENT->DTEND->setDateTime($iCalDateTimeEnd, true);
+        }
 
         // See setDTStart for an explanation.
         if ($showWithoutTime) {
@@ -563,6 +579,12 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
             return null;
         }
 
+        // A floating date-time has no zone. Sabre's getDateTime() still returns UTC for it,
+        // so check isFloating() explicitly instead.
+        if ($dtStart->hasTime() && $dtStart->isFloating()) {
+            return null;
+        }
+
         // JSCalendar start properties may not be UTC values ("Z" at the end of the Datetime). Instead, the timeZone
         // property should be set to "Etc/UTC".
         if (strpos($dtStart->getValue(), "Z") !== false) {
@@ -577,6 +599,33 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
         }
 
         return $timeZone->getName();
+    }
+
+    /**
+     * Returns 'endTimeZone', or null if DTEND's zone is the same as DTSTART's zone.
+     */
+    public function getEndTimeZone()
+    {
+        $dtEnd = $this->iCalEvent->VEVENT->DTEND;
+
+        if (!AdapterUtil::isSetNotNullAndNotEmpty($dtEnd)) {
+            return null;
+        }
+
+        if ($dtEnd->hasTime() && $dtEnd->isFloating()) {
+            $endZone = null;
+        } elseif (strpos($dtEnd->getValue(), "Z") !== false) {
+            $endZone = "Etc/UTC";
+        } else {
+            $timeZone = $dtEnd->getDateTime()->getTimezone();
+            $endZone = AdapterUtil::isSetNotNullAndNotEmpty($timeZone) ? $timeZone->getName() : null;
+        }
+
+        if ($endZone === $this->getTimeZone()) {
+            return null;
+        }
+
+        return $endZone;
     }
 
     public function getUpdated()
@@ -2146,7 +2195,9 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
                 continue;
             }
 
-            if (!is_null($parameters["ROLE"])) {
+            // A pure organizer (only role "owner") has no ROLE parameter set, so it is not
+            // also added as an ATTENDEE.
+            if (isset($parameters["ROLE"])) {
                 $this->iCalEvent->VEVENT->add("ATTENDEE", $propertyValue, $parameters);
             }
         }

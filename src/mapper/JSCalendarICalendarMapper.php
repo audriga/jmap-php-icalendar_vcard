@@ -70,6 +70,16 @@ class JSCalendarICalendarMapper extends AbstractMapper
 
                 $adapter->resetICalEvent();
 
+                // If not patched, start/duration fall back to the recurrenceId and master
+                // duration, otherwise DTSTART/DTEND stay empty and crash Sabre's recurrence
+                // iterator later.
+                if (is_null($recurrenceOverride->getStart())) {
+                    $recurrenceOverride->setStart($recurrenceId);
+                }
+                if (is_null($recurrenceOverride->getDuration())) {
+                    $recurrenceOverride->setDuration($jsCalendarEvent->getDuration());
+                }
+
                 // Map the properties of the recurrenceOverride to its corresponding VEVENT.
                 $this->mapAllJmapPropertiesToICal($recurrenceOverride, $adapter, $jsCalendarEvent);
 
@@ -112,6 +122,15 @@ class JSCalendarICalendarMapper extends AbstractMapper
             $jsEvent->setTimeZone($masterEvent->getTimeZone());
         }
 
+        // Likewise, inherit the master's endTimeZone if the override doesn't patch it.
+        if (
+            is_null($jsEvent->getEndTimeZone()) &&
+            !is_null($masterEvent) &&
+            !is_null($masterEvent->getEndTimeZone())
+        ) {
+            $jsEvent->setEndTimeZone($masterEvent->getEndTimeZone());
+        }
+
         // Similarly, to make sure that the override's DateTime values have the same format as
         // the master events DateTime values, set the showWithoutTime property of the override
         // to the one of the master event.
@@ -135,7 +154,8 @@ class JSCalendarICalendarMapper extends AbstractMapper
             $jsEvent->getStart(),
             $jsEvent->getDuration(),
             $jsEvent->getTimeZone(),
-            $jsEvent->getShowWithoutTime()
+            $jsEvent->getShowWithoutTime(),
+            $jsEvent->getEndTimeZone()
         );
 
         // iCal has only one CATEGORIES property, so merge keywords and categories into it.
@@ -339,6 +359,14 @@ class JSCalendarICalendarMapper extends AbstractMapper
                     }
                     $recurrenceIdOfModifiedException = date_format($recurrenceIdValueDate, "Y-m-d\TH:i:s");
 
+                    // A PatchObject should only hold properties that actually changed, so
+                    // drop any left null here.
+                    foreach ($jmapModifiedException->getProperties() as $prop => $value) {
+                        if (is_null($value)) {
+                            $jmapModifiedException->removeProperty($prop);
+                        }
+                    }
+
                     $recurrenceOverrides[$recurrenceIdOfModifiedException] = $jmapModifiedException;
                 }
             }
@@ -369,6 +397,7 @@ class JSCalendarICalendarMapper extends AbstractMapper
         $jmapEvent->setStart($adapter->getDTStart());
         $jmapEvent->setDuration($adapter->getDuration());
         $jmapEvent->setTimeZone($adapter->getTimeZone());
+        $jmapEvent->setEndTimeZone($adapter->getEndTimeZone());
         $jmapEvent->setShowWithoutTime($adapter->getShowWithoutTime());
 
         // iCal has only one CATEGORIES property, so set it on both JMAP keywords and categories.
