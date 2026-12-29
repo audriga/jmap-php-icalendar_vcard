@@ -1,0 +1,16 @@
+{
+  "@type": "Event",
+  "uid": "test-image@example.com",
+  "title": "Image test",
+  "start": "2023-05-20T10:00:00",
+  "duration": "PT1H",
+  "timeZone": "Etc/UTC",
+  "links": {
+    "1": {
+      "@type": "Link",
+      "href": "https://example.com/icon.png",
+      "rel": "icon",
+      "contentType": "image/png"
+    }
+  }
+}

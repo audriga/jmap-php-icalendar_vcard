@@ -773,6 +773,36 @@ final class JSCalendarICalendarAdapterTest extends TestCase
     }
 
     /**
+     * Test whether IMAGE is mapped to a Link with rel "icon".
+     */
+    public function testMapICalendarImageUri()
+    {
+        $this->mapICalendar('/../resources/icalendar_with_image_uri.ics');
+
+        $this->assertCount(1, $this->jsCalendarAfter->getLinks());
+        $this->assertEquals("icon", $this->jsCalendarAfter->getLinks()["1"]->getRel());
+        $this->assertEquals("image/png", $this->jsCalendarAfter->getLinks()["1"]->getContentType());
+        $this->assertEquals("https://example.com/icon.png", $this->jsCalendarAfter->getLinks()["1"]->getHref());
+    }
+
+    /**
+     * Test whether a Link with rel "icon" is mapped back to IMAGE.
+     */
+    public function testImageRoundtripFromFile()
+    {
+        $this->mapJSCalendar(__DIR__ . '/../resources/jscalendar_with_image.json');
+
+        $this->assertStringContainsString(
+            "IMAGE;FMTTYPE=image/png:https://example.com/icon.png",
+            str_replace("\r\n ", "", $this->iCalendarData[0]["c1"]["iCalendar"])
+        );
+
+        $this->assertCount(1, $this->jsCalendarAfter->getLinks());
+        $this->assertEquals("icon", $this->jsCalendarAfter->getLinks()["1"]->getRel());
+        $this->assertEquals("image/png", $this->jsCalendarAfter->getLinks()["1"]->getContentType());
+    }
+
+    /**
      * Test whether attachments in recurrence overrides are mapped correctly.
      */
     public function testAttachmentsInRecurrenceOverrideRoundtrip()
