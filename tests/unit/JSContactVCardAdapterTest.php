@@ -1057,4 +1057,32 @@ final class JSContactVCardAdapterTest extends TestCase
         $this->assertStringContainsString('Hello', $out);
         $this->assertStringContainsString('Hallo', $out);
     }
+
+    /**
+     * Test that a Link with kind "audriga.com:attachment" maps to vCard ATTACH and back.
+     */
+    public function testAttachmentLinkKindRoundtrip()
+    {
+        $card = new ContactCard();
+        $card->setUid('test-attachment-kind@example.com');
+
+        $link = new \OpenXPort\Jmap\JSContact\Link('https://example.com/file.pdf');
+        $link->setKind('audriga.com:attachment');
+        $link->setMediaType('application/pdf');
+        $card->setLinks(['l1' => $link]);
+
+        $vCardData = $this->mapper->mapFromJmap(array('c1' => $card), $this->adapter);
+        $vCardDataReset = reset($vCardData);
+
+        $this->assertStringContainsString('ATTACH', $vCardDataReset['c1']['vCard']);
+
+        $cardAfter = $this->mapper->mapToJmap($vCardDataReset, $this->adapter)[0];
+
+        $linksAfter = $cardAfter->getLinks();
+        $this->assertNotEmpty($linksAfter);
+
+        $linkAfter = reset($linksAfter);
+        $this->assertEquals('audriga.com:attachment', $linkAfter->getKind());
+        $this->assertEquals('https://example.com/file.pdf', $linkAfter->getUri());
+    }
 }

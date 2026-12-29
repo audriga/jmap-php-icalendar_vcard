@@ -470,9 +470,13 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
         $effectiveEndZone = is_null($endTimeZone) ? $timeZone : $endTimeZone;
 
         if (!is_null($effectiveEndZone)) {
+            // Sabre only writes the "Z" suffix for the zone name "UTC", not "Etc/UTC",
+            // so normalize here to keep DTEND consistent with DTSTART.
+            $effectiveEndZoneName = $effectiveEndZone === "Etc/UTC" ? "UTC" : $effectiveEndZone;
+
             // DateTimeImmutable::setTimezone() returns a new instance rather than mutating
             // in place, so the return value must be captured.
-            $iCalDateTimeEnd = $iCalDateTimeEnd->setTimezone(new \DateTimeZone($effectiveEndZone));
+            $iCalDateTimeEnd = $iCalDateTimeEnd->setTimezone(new \DateTimeZone($effectiveEndZoneName));
         }
 
         $this->iCalEvent->VEVENT->add('DTEND', $iCalDateTimeEnd);
@@ -2029,12 +2033,6 @@ class JSCalendarICalendarAdapter extends AbstractAdapter
                         JSCalendarICalendarAdapterUtil::converFromICalDelegatedFromToJmapDelegatedFrom(
                             $param->getValue()
                         )
-                    );
-                    break;
-
-                case "DELEAGTED-TO":
-                    $participant->setDelegatedTo(
-                        JSCalendarICalendarAdapterUtil::converFromICalDelegatedToToJmapDelegatedTo($param->getValue())
                     );
                     break;
 

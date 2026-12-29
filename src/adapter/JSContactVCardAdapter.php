@@ -1580,6 +1580,12 @@ class JSContactVCardAdapter extends AbstractAdapter
                     $params['PREF'] = $pref;
                 }
             }
+
+            $label = method_exists($email, 'getLabel') ? $email->getLabel() : null;
+            if (is_string($label) && trim($label) !== '') {
+                $params['TYPE'] = array_values(array_unique(array_merge($params['TYPE'] ?? [], array($label))));
+            }
+
             $params = Util::addPropIdParam($params, $id);
 
             $this->vCard->add('EMAIL', $addr, $params);
@@ -1611,6 +1617,19 @@ class JSContactVCardAdapter extends AbstractAdapter
             $e->setAddress($value);
 
             Util::applyCommonContextAndPref($e, $prop);
+
+            if (isset($prop['TYPE'])) {
+                $labels = array();
+                foreach ((array) $prop['TYPE']->getParts() as $t) {
+                    $t = strtolower(trim((string) $t));
+                    if ($t !== '' && $t !== 'home' && $t !== 'work' && $t !== 'other') {
+                        $labels[] = $t;
+                    }
+                }
+                if (!empty($labels)) {
+                    $e->setLabel(implode(', ', $labels));
+                }
+            }
 
             $key = Util::getMapKeyFromPropValue($prop, $value, 'e', $i, $map);
             $map[$key] = $e;
@@ -1661,6 +1680,14 @@ class JSContactVCardAdapter extends AbstractAdapter
                     foreach ($features as $name => $flag) {
                         if ($flag) {
                             $types[] = ($name === 'mobile') ? 'cell' : $name;
+                        }
+                    }
+                }
+                if ($label !== '') {
+                    foreach (explode(', ', $label) as $labelPart) {
+                        $labelPart = trim($labelPart);
+                        if ($labelPart !== '') {
+                            $types[] = $labelPart;
                         }
                     }
                 }
@@ -2193,7 +2220,7 @@ class JSContactVCardAdapter extends AbstractAdapter
     }
 
     /**
-     * This function maps the vCard "URL" and "CONTACT-URI" properties to the JSContact "links" property
+     * This function maps the vCard "URL", "CONTACT-URI" and "ATTACH" properties to the JSContact "links" property
      *
      * @param ContactCard $card
      */
@@ -2205,11 +2232,14 @@ class JSContactVCardAdapter extends AbstractAdapter
         $sources = array(
             'URL'         => null,
             'CONTACT-URI' => 'contact',
+            // "attachment" is not a registered Link kind (RFC 9555 only defines "contact"),
+            // so this uses the vendor-specific form the spec allows for custom values.
+            'ATTACH'      => 'audriga.com:attachment',
         );
 
         foreach ($sources as $propName => $kind) {
-            $items = $propName === 'CONTACT-URI'
-                ? $this->vCard->__get('CONTACT-URI')
+            $items = ($propName === 'CONTACT-URI' || $propName === 'ATTACH')
+                ? $this->vCard->__get($propName)
                 : $this->vCard->{$propName};
 
             if (!AdapterUtil::isSetAndNotNull($items) || empty($items)) {
@@ -2251,7 +2281,7 @@ class JSContactVCardAdapter extends AbstractAdapter
     }
 
     /**
-     * This function maps the JSContact "links" property to the vCard URL or CONTACT-URI properties
+     * This function maps the JSContact "links" property to the vCard URL, CONTACT-URI or ATTACH properties
      *
      * @param ContactCard $card
      */
@@ -2273,7 +2303,14 @@ class JSContactVCardAdapter extends AbstractAdapter
             }
 
             $kind = strtolower((string) $link->getKind());
-            $propName = ($kind === 'contact') ? 'CONTACT-URI' : 'URL';
+
+            if ($kind === 'audriga.com:attachment') {
+                $propName = 'ATTACH';
+            } elseif ($kind === 'contact') {
+                $propName = 'CONTACT-URI';
+            } else {
+                $propName = 'URL';
+            }
 
             $params = $this->buildCommonUriObjectParams($link, $id);
 
